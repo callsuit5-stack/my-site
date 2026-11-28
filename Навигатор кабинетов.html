@@ -1,0 +1,1322 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Навигатор кабинетов</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Manrope:wght@400;500;600;700&family=Spectral:wght@500;600&display=swap">
+<style>
+/* Layout: поиск и карточка помещения слева, поэтажный план справа; на телефоне план идёт сразу под поиском. */
+:root{
+  --bg:#eceff5; --surface:#ffffff; --surface-2:#f3f5fa; --ink:#14203c; --muted:#56627e; --line:#d5dae6;
+  --navy:#1d3566; --gold:#d9a93a; --gold-ink:#7a5608; --gold-soft:#f7e6b4;
+  --route:#1f6feb; --ok:#1c8a4a; --focus:#1f6feb;
+  --wall:#22345c; --wall2:#6a7899; --floor:#fbfcfe; --corr:#e2e7f1; --win:#a9cdee; --stair:#d3dbef; --room:#fbfcfe; --plan-ink:#1a2848; --plan-mut:#6a7692;
+  --font-body:'Manrope',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-head:'Spectral',Georgia,'Times New Roman',serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c1322; --surface:#141d33; --surface-2:#1a2540; --ink:#e8edf9; --muted:#9aa6c4; --line:#2a3659;
+    --navy:#9db8f0; --gold:#e3b94f; --gold-ink:#f0cd75; --gold-soft:#4d3f16;
+    --route:#6aa8ff; --ok:#4cc382; --focus:#8bb8ff;
+    --wall:#8d9dc6; --wall2:#566489; --floor:#1a2540; --corr:#111a2e; --win:#2e5d89; --stair:#2a3556; --room:#1a2540; --plan-ink:#e1e8f8; --plan-mut:#8e9bbb;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0c1322; --surface:#141d33; --surface-2:#1a2540; --ink:#e8edf9; --muted:#9aa6c4; --line:#2a3659;
+  --navy:#9db8f0; --gold:#e3b94f; --gold-ink:#f0cd75; --gold-soft:#4d3f16;
+  --route:#6aa8ff; --ok:#4cc382; --focus:#8bb8ff;
+  --wall:#8d9dc6; --wall2:#566489; --floor:#1a2540; --corr:#111a2e; --win:#2e5d89; --stair:#2a3556; --room:#1a2540; --plan-ink:#e1e8f8; --plan-mut:#8e9bbb;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 28px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.page{max-width:1480px;margin:0 auto}
+
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.mark{flex:none;width:44px;height:44px;border-radius:10px;background:var(--navy);color:var(--bg);display:grid;place-items:center;
+  font-family:var(--font-head);font-weight:600;font-size:17px;letter-spacing:.02em;box-shadow:inset 0 0 0 2px var(--gold)}
+:root[data-theme="dark"] .mark{color:#0c1322}
+.brand-sub{font-size:12px;color:var(--muted);letter-spacing:.02em}
+h1{font-family:var(--font-head);font-weight:600;font-size:26px;line-height:1.1;margin:2px 0 0;text-wrap:balance}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap}
+.btn:hover{border-color:var(--wall2)}
+.btn[aria-pressed="true"]{background:var(--navy);color:var(--bg);border-color:var(--navy)}
+:root[data-theme="dark"] .btn[aria-pressed="true"]{color:#0c1322}
+.btn.small{padding:5px 9px;font-size:13px}
+.btn.primary{background:var(--navy);color:var(--bg);border-color:var(--navy)}
+:root[data-theme="dark"] .btn.primary{color:#0c1322}
+
+/* grid */
+.app{display:grid;grid-template-columns:minmax(330px,400px) minmax(0,1fr);gap:14px;align-items:start;
+  grid-template-areas:"finder map" "details map" "browse map" "editor map"}
+.finder{grid-area:finder}.mapcard{grid-area:map}.details{grid-area:details}.browse{grid-area:browse}.editor{grid-area:editor}
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-areas:"finder" "map" "details" "browse" "editor"}
+}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.lbl{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+
+/* search */
+.sbox{position:relative}
+#q{width:100%;padding:12px 14px 12px 40px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface-2);font-size:16px}
+#q:focus{border-color:var(--focus);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 25%,transparent)}
+.sbox svg{position:absolute;left:12px;top:13px;width:18px;height:18px;color:var(--muted);pointer-events:none}
+#dd{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 6px);margin:0;padding:6px;list-style:none;background:var(--surface);
+  border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(10,20,50,.22);max-height:340px;overflow:auto}
+#dd li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer}
+#dd li[aria-selected="true"],#dd li:hover{background:var(--surface-2)}
+#dd .none{color:var(--muted);cursor:default}
+.code{font-family:var(--font-mono);font-weight:600;font-size:14px;min-width:58px}
+.rmeta{min-width:0;display:flex;flex-direction:column}
+.rname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rsub{font-size:12px;color:var(--muted)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:10px}
+.seg button{border:0;background:transparent;border-radius:7px;padding:8px 4px;cursor:pointer;font-weight:600;font-size:13px;color:var(--muted)}
+.seg button[aria-checked="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(10,20,50,.18)}
+.finder .row{margin-top:12px}
+.note{margin:12px 0 0;font-size:13px;color:var(--muted)}
+.note b{color:var(--ink);font-family:var(--font-mono);font-weight:600}
+
+/* details */
+.empty{color:var(--muted);margin:0}
+.dhead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.dnum{font-family:var(--font-mono);font-weight:600;font-size:34px;line-height:1;letter-spacing:-.01em}
+.dname{font-family:var(--font-head);font-size:19px;font-weight:600;margin:4px 0 0}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.tag{font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted)}
+.tag.warn{background:var(--gold-soft);border-color:transparent;color:var(--gold-ink)}
+.steps{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;counter-reset:s}
+.steps li{counter-increment:s}
+.steps button{width:100%;text-align:left;display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:start;border:1px solid var(--line);background:var(--surface-2);
+  border-radius:9px;padding:9px 10px;cursor:pointer}
+.steps button:hover{border-color:var(--wall2)}
+.steps button::before{content:counter(s);width:24px;height:24px;border-radius:50%;background:var(--navy);color:var(--bg);display:grid;place-items:center;font-size:12px;font-weight:700;font-family:var(--font-mono)}
+:root[data-theme="dark"] .steps button::before{color:#0c1322}
+.steps .fl{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap;font-family:var(--font-mono)}
+.steps .on{border-color:var(--route);box-shadow:inset 3px 0 0 var(--route)}
+
+/* browse */
+.fgroup+.fgroup{margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:5px 8px;cursor:pointer;font-family:var(--font-mono);font-size:13px;font-weight:600}
+.chip:hover{border-color:var(--wall2)}
+.chip[aria-current="true"]{background:var(--gold-soft);border-color:var(--gold);color:var(--gold-ink)}
+.chip i{font-style:normal;font-family:var(--font-body);font-weight:500;color:var(--muted);margin-left:6px;font-size:12px}
+
+/* map */
+.mapcard{padding:10px;position:sticky;top:12px;display:flex;flex-direction:column;gap:8px}
+@media (max-width:900px){.mapcard{position:static}}
+.maptools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tabs button{border:0;background:transparent;border-radius:7px;padding:7px 12px;cursor:pointer;font-weight:700;font-size:14px;color:var(--muted);position:relative}
+.tabs button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(10,20,50,.18)}
+.tabs button.hasroute::after{content:"";position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:var(--route)}
+.zoom{display:flex;gap:4px}
+.mapwrap{position:relative;border-radius:10px;overflow:hidden;background:var(--bg);border:1px solid var(--line);height:min(68vh,640px);min-height:320px}
+@media (max-width:900px){.mapwrap{height:min(62vh,520px)}}
+#map{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#map.drag{cursor:grabbing}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);padding:0 4px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend svg{width:22px;height:12px}
+
+/* SVG plan styling (tokens, so both themes work) */
+.sh-s{fill:var(--wall);stroke:var(--wall);stroke-width:12;stroke-linejoin:miter}
+.sh-f{fill:var(--floor)}
+.corr{fill:var(--corr)}
+.room{fill:var(--room);stroke:var(--wall2);stroke-width:2;cursor:pointer;transition:fill .12s}
+.room:hover{fill:color-mix(in srgb,var(--gold) 22%,var(--room))}
+.room.space{fill:var(--corr);stroke:none;cursor:default;pointer-events:none}
+.room.k-class{fill:color-mix(in srgb,#4a86e8 20%,var(--room))}
+.room.k-lecture{fill:color-mix(in srgb,#7a62d6 20%,var(--room))}
+.room.k-lab{fill:color-mix(in srgb,#27a07a 24%,var(--room))}
+.room.k-pc{fill:color-mix(in srgb,#17a2b8 24%,var(--room))}
+.room.k-shop{fill:color-mix(in srgb,#d9822b 24%,var(--room))}
+.room.k-staff{fill:color-mix(in srgb,#c2569a 20%,var(--room))}
+.room.k-office{fill:color-mix(in srgb,#8a6d3b 24%,var(--room))}
+.room.k-lib{fill:color-mix(in srgb,#9a5b2e 24%,var(--room))}
+.room.k-canteen{fill:color-mix(in srgb,#d4a017 24%,var(--room))}
+.room.k-gym{fill:color-mix(in srgb,#3aa655 24%,var(--room))}
+.room.k-wc,.room.k-service{fill:color-mix(in srgb,#8a94ab 22%,var(--room))}
+.room.k-hall{fill:color-mix(in srgb,#8a94ab 10%,var(--room))}
+.room.match{stroke:var(--route);stroke-width:4}
+.room.sel,.room.sel:hover{fill:var(--gold);stroke:var(--plan-ink);stroke-width:4}
+.rc{font-family:var(--font-mono);font-weight:600;fill:var(--plan-ink);text-anchor:middle;pointer-events:none}
+.rn{font-family:var(--font-body);font-weight:600;fill:var(--plan-mut);text-anchor:middle;pointer-events:none}
+.room-sel-t{fill:#14203c}
+.door{stroke:var(--corr);stroke-width:4;stroke-linecap:butt}
+.win{stroke:var(--win);stroke-width:5;stroke-linecap:butt}
+.tower{fill:var(--stair);stroke:var(--wall2);stroke-width:2}
+.step-l{stroke:var(--wall2);stroke-width:1.5;opacity:.7}
+.plbl{font-family:var(--font-head);font-weight:600;font-size:24px;fill:var(--plan-ink)}
+.psub{font-family:var(--font-body);font-weight:600;font-size:14px;fill:var(--plan-mut);letter-spacing:.06em;text-transform:uppercase}
+.tlbl{font-family:var(--font-body);font-weight:700;font-size:15px;fill:var(--plan-ink);text-anchor:middle;pointer-events:none}
+.decor{fill:none;stroke:var(--wall2);stroke-width:1.5}
+.dlbl{font-family:var(--font-body);font-weight:600;font-size:13px;fill:var(--plan-mut);text-anchor:middle}
+.missing{fill:none;stroke:var(--wall2);stroke-width:2;stroke-dasharray:8 8}
+.link{fill:none;stroke:var(--wall2);stroke-width:3;stroke-dasharray:3 9;stroke-linecap:round}
+.link.on{stroke:var(--route);stroke-width:5;stroke-dasharray:10 8}
+.route-h{fill:none;stroke:var(--surface);stroke-width:11;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+.route{fill:none;stroke:var(--route);stroke-width:5.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:12 9;animation:dash 1.1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-21}}
+@media (prefers-reduced-motion:reduce){.route{animation:none}}
+.mk-start{fill:var(--ok);stroke:var(--surface);stroke-width:3}
+.mk-end{fill:var(--gold);stroke:var(--plan-ink);stroke-width:3}
+.exit{fill:var(--ok)}
+.exit-t{font-family:var(--font-body);font-weight:700;font-size:12px;fill:#fff;text-anchor:middle}
+
+/* editor */
+.editor h2{font-family:var(--font-head);font-size:20px;margin:0 0 4px}
+.editor p{margin:0 0 10px;color:var(--muted);font-size:13px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.form .full{grid-column:1/-1}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;min-width:0}
+.form input,.form select,.form textarea,.tbl input,.tbl select,#jsonbox{border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:8px 10px;width:100%;min-width:0;text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink)}
+#jsonbox{min-height:90px;font-family:var(--font-mono);font-size:12px}
+.tblwrap{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;min-width:360px}
+.tbl th,.tbl td{padding:4px 6px;text-align:left;border-bottom:1px solid var(--line)}
+.tbl th{position:sticky;top:0;background:var(--surface);z-index:1;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.tbl td:first-child{font-family:var(--font-mono);font-weight:600;white-space:nowrap}
+.tbl tr.gh td{background:var(--surface-2);font-weight:700;font-family:var(--font-body)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--navy);color:var(--bg);padding:9px 14px;border-radius:9px;font-weight:600;font-size:14px;z-index:50}
+:root[data-theme="dark"] .toast{color:#0c1322}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+
+<div class="page">
+  <header class="top">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">П·I</div>
+      <div>
+        <div class="brand-sub">Технологический колледж императора Петра I · учебный корпус, ул. Воронина, 34</div>
+        <h1>Навигатор кабинетов</h1>
+      </div>
+    </div>
+    <button class="btn" id="editBtn" aria-pressed="false" title="Ввод реальных номеров и названий">Разметка</button>
+  </header>
+
+  <main class="app">
+    <section class="card finder" id="finder" aria-label="Поиск">
+      <p class="lbl">Куда идём</p>
+      <div class="sbox">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M14 14l4 4"/></svg>
+        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Номер или название, например 2А-07"
+          role="combobox" aria-expanded="false" aria-controls="dd" aria-autocomplete="list" aria-label="Поиск кабинета">
+        <ul id="dd" role="listbox" hidden></ul>
+      </div>
+      <div class="row">
+        <p class="lbl">Откуда</p>
+        <div class="seg" id="startSeg" role="radiogroup" aria-label="Откуда строить маршрут">
+          <button role="radio" data-s="entrance" aria-checked="true">Вход в здание</button>
+          <button role="radio" data-s="A" aria-checked="false">Лестница А</button>
+          <button role="radio" data-s="B" aria-checked="false">Лестница Б</button>
+        </div>
+      </div>
+      <p class="note" id="note"></p>
+    </section>
+
+    <section class="card mapcard" aria-label="План этажа">
+      <div class="maptools">
+        <div class="tabs" id="floors" role="tablist" aria-label="Этаж"></div>
+        <div class="zoom">
+          <button class="btn small" id="zin" aria-label="Приблизить">+</button>
+          <button class="btn small" id="zout" aria-label="Отдалить">−</button>
+          <button class="btn small" id="zfit">Весь этаж</button>
+        </div>
+      </div>
+      <div class="mapwrap" id="mapwrap"><svg id="map" role="img" aria-label="Схема этажа"></svg></div>
+      <div class="legend" id="legend">
+        <span><svg viewBox="0 0 22 12"><rect x="1" y="1" width="20" height="10" rx="2" fill="var(--gold)" stroke="var(--plan-ink)" stroke-width="2"/></svg>Выбранное помещение</span>
+        <span><svg viewBox="0 0 22 12"><path d="M1 6h20" stroke="var(--route)" stroke-width="3" stroke-dasharray="5 3" stroke-linecap="round"/></svg>Маршрут</span>
+        <span><svg viewBox="0 0 22 12"><rect x="1" y="1" width="20" height="10" fill="var(--stair)" stroke="var(--wall2)"/><path d="M1 4h20M1 7h20M1 10h20" stroke="var(--wall2)"/></svg>Лестница</span>
+        <span><svg viewBox="0 0 22 12"><rect x="1" y="1" width="20" height="10" rx="3" fill="var(--ok)"/></svg>Вход</span>
+      </div>
+    </section>
+
+    <section class="card details" id="details" aria-live="polite"></section>
+    <section class="card browse" id="browse"><p class="lbl">Все помещения</p><div id="browseBody"></div></section>
+
+    <section class="card editor" id="editor" hidden>
+      <h2>Разметка помещений</h2>
+      <p>Нажмите на помещение на плане и впишите настоящий номер и название. Данные сохраняются в этом браузере. Чтобы они появились у всех посетителей, скопируйте JSON и передайте тому, кто публикует сайт.</p>
+      <div id="edForm"></div>
+      <div class="lbl" style="margin-top:14px">Таблица помещений</div>
+      <div class="tblwrap"><table class="tbl" id="tbl"></table></div>
+      <div class="lbl" style="margin-top:14px">Обмен данными</div>
+      <textarea id="jsonbox" spellcheck="false" aria-label="JSON с номерами" placeholder="Здесь появится JSON. Чтобы загрузить данные, вставьте их сюда и нажмите «Применить»."></textarea>
+      <div class="btnrow">
+        <button class="btn small" id="jsonCopy">Скопировать JSON</button>
+        <button class="btn small" id="jsonApply">Применить</button>
+        <button class="btn small" id="jsonReset">Сбросить всё</button>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ───────────── данные планов (перерисованы вручную по эвакуационным планам, координаты условные) ───────────── */
+var CY={A:'А',B:'Б'};
+var KINDS=[['room','Помещение'],['class','Кабинет'],['lecture','Аудитория'],['lab','Лаборатория'],['pc','Компьютерный класс'],['shop','Мастерская'],
+  ['staff','Преподавательская'],['office','Администрация'],['lib','Библиотека'],['canteen','Буфет'],['gym','Зал'],['wc','Санузел'],['service','Подсобное'],['hall','Холл']];
+var KL={};KINDS.forEach(function(k){KL[k[0]]=k[1]});
+
+/* Здесь можно зашить реальные номера: {"2A-05":{"num":"205","name":"Информатика","kind":"pc"}} */
+var BAKED={};
+
+var CFG=[
+ {floor:1,wing:'A',outer:[770,328,1715,590],cN:495,cS:590,
+  shell:[[262,345,770,690],[1165,290,1285,340],[1285,590,1415,652]],
+  decor:[{r:[1195,664,1510,748],l:'Крыльцо'},{r:[1165,206,1285,288],l:'Крыльцо'}],
+  win:[[790,1150,328],[1300,1700,328],[290,750,345],[290,750,690],[790,1270,590],[1430,1700,590]],
+  entrance:[1350,640],
+  X:[{x1:262,y1:345,x2:770,y2:690,door:[770,542,'v'],k:'hall',n:'Большой зал'}],
+  N:[[770,975,930],[975,1080,1030],[1080,1165,1125],[1285,1463,1375],[1463,1565,1510],[1565,1630,1597,{k:'service',n:'Подсобные помещения'}],[1630,1715,1672]],
+  T:[{x1:1165,x2:1285,top:290,door:1225,key:'A'}]},
+ {floor:2,wing:'A',outer:[112,345,1715,775],cN:512,cS:594,
+  N:[[112,303,295],[303,384,344],[384,466,427],[466,631,580],[631,714,672,{k:'space'}],[714,800,771,{k:'service',n:'Подсобные помещения'}],
+     [960,1181,1150],[1181,1261,1226],[1261,1341,1306],[1341,1423,1371],[1423,1508,1465],[1508,1715,1610]],
+  T:[{x1:800,x2:960,top:290,door:875,key:'A'}],
+  S:[[112,357,340],[357,440,400],[440,531,487],[531,794,668],[794,957,872,{k:'hall',n:'Холл'}],[957,1030,993],[1030,1183,1105],[1183,1266,1225],
+     [1266,1347,1306],[1347,1431,1388],[1431,1517,1480],[1517,1597,1557],[1597,1715,1650]]},
+ {floor:2,wing:'B',outer:[225,353,1722,756],cN:517,cS:595,
+  N:[[225,325,270],[325,722,690],[722,961,905],[961,1117,1050],[1117,1430,1394],[1430,1630,1592]],
+  T:[{x1:1630,x2:1722,top:353,door:1685,key:'B'}],
+  S:[[225,319,268],[319,494,376],[494,730,531],[730,958,776],[958,1044,1015],[1044,1275,1076],[1275,1511,1337],[1511,1722,1542]]},
+ {floor:3,wing:'A',outer:[285,398,1700,767],cN:538,cS:608,
+  N:[[285,516,477],[516,728,686],[728,803,765,{k:'space'}],[803,865,853,{k:'service',n:'Подсобные помещения'}],
+     [1018,1221,1192],[1221,1440,1390],[1440,1700,1486]],
+  T:[{x1:865,x2:1018,top:343,door:915,key:'A'}],
+  S:[[285,423,393],[423,644,474],[644,873,836],[873,1016,944,{k:'hall',n:'Холл'}],[1016,1295,1060],[1295,1448,1395],[1448,1529,1492],[1529,1700,1580]]},
+ {floor:4,wing:'A',outer:[280,300,1585,612],cN:417,cS:478,
+  N:[[280,500,463],[500,692,653],[692,757,725,{k:'space'}],[757,817,810,{k:'service',n:'Подсобные помещения'}],
+     [947,1132,1108],[1132,1320,1286],[1320,1460,1375],[1460,1585,1520]],
+  T:[{x1:817,x2:947,top:255,door:886,key:'A'}],
+  S:[[280,415,385],[415,612,458],[612,822,790],[822,952,887,{k:'hall',n:'Холл'}],[952,1140,991],[1140,1350,1173],[1350,1485,1381],[1485,1585,1530]]},
+ {floor:4,wing:'B',outer:[255,338,1587,684],cN:478,cS:545,
+  N:[[255,345,297],[345,495,395],[495,686,660],[686,894,846],[894,1033,973],[1033,1245,1211],[1245,1502,1461]],
+  T:[{x1:1502,x2:1587,top:338,door:1546,key:'B'}],
+  S:[[255,350,295],[350,498,395],[498,697,527],[697,897,735],[897,967,944],[967,1170,995],[1170,1442,1227],[1442,1587,1508]]}
+];
+var FLOORS=[1,2,3,4];
+
+/* ───────────── построение моделей ───────────── */
+var PL={}, ROOMS=[], RB={};
+CFG.forEach(function(c){
+  var o=c.outer;
+  var p={key:c.floor+c.wing,floor:c.floor,wing:c.wing,outer:o,cN:c.cN,cS:c.cS,yc:(c.cN+c.cS)/2,
+    shell:[o].concat(c.shell||[]),towers:[],decor:c.decor||[],win:c.win,entrance:c.entrance||null,rooms:[]};
+  var seq=0;
+  function add(x1,y1,x2,y2,door,opt,side){
+    opt=opt||{};
+    var space=opt.k==='space';
+    var r={planKey:p.key,floor:c.floor,wing:c.wing,x1:x1,y1:y1,x2:x2,y2:y2,door:door,kind:opt.k||'room',baseName:opt.n||'',side:side,space:space};
+    if(!space){seq++;var nn=('0'+seq).slice(-2);r.id=c.floor+c.wing+'-'+nn;r.code=c.floor+CY[c.wing]+'-'+nn;RB[r.id]=r;ROOMS.push(r);}
+    else r.id=p.key+'-sp'+p.rooms.length;
+    p.rooms.push(r);return r;
+  }
+  (c.X||[]).forEach(function(x){add(x.x1,x.y1,x.x2,x.y2,x.door,{k:x.k,n:x.n},null)});
+  (c.N||[]).forEach(function(t){add(t[0],o[1],t[1],c.cN,[t[2],c.cN,'h'],t[3],'N')});
+  (c.S||[]).forEach(function(t){add(t[0],c.cS,t[1],o[3],[t[2],c.cS,'h'],t[3],'S')});
+  (c.T||[]).forEach(function(t){
+    p.towers.push({x1:t.x1,x2:t.x2,y1:t.top,y2:c.cN,door:t.door,key:t.key});
+    if(t.top<o[1])p.shell.push([t.x1,t.top,t.x2,o[1]+24]);
+  });
+  var b=[1e9,1e9,-1e9,-1e9];
+  p.shell.forEach(function(r){b[0]=Math.min(b[0],r[0]);b[1]=Math.min(b[1],r[1]);b[2]=Math.max(b[2],r[2]);b[3]=Math.max(b[3],r[3])});
+  p.decor.forEach(function(d){var r=d.r;b[0]=Math.min(b[0],r[0]);b[1]=Math.min(b[1],r[1]);b[2]=Math.max(b[2],r[2]);b[3]=Math.max(b[3],r[3])});
+  p.vb=[b[0]-58,b[1]-58,b[2]-b[0]+116,b[3]-b[1]+116];
+  PL[p.key]=p;
+});
+
+/* ───────────── состояние ───────────── */
+var LS='navkab-overrides-v1';
+var ov={};
+try{ov=JSON.parse(localStorage.getItem(LS)||'{}')||{}}catch(e){ov={}}
+Object.keys(BAKED).forEach(function(k){ov[k]=Object.assign({},BAKED[k],ov[k]||{})});
+var st={floor:1,sel:null,start:'entrance',edit:false,q:'',ddIdx:-1,ddList:[]};
+var route=null;
+var view=null;
+function saveOv(){try{localStorage.setItem(LS,JSON.stringify(ov))}catch(e){}}
+function o(r){return ov[r.id]||{}}
+function numOf(r){return (o(r).num||'').trim()||r.code}
+function isProv(r){return !(o(r).num||'').trim()}
+function kindOf(r){return o(r).kind||r.kind}
+function nameOf(r){return (o(r).name||'').trim()||r.baseName||''}
+function whereOf(r){return r.floor+' этаж, часть '+CY[r.wing]}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function $(id){return document.getElementById(id)}
+
+/* ───────────── поиск ───────────── */
+function norm(s){return String(s).toLowerCase().replace(/ё/g,'е').replace(/a/g,'а').replace(/b/g,'б').replace(/[^0-9а-яa-z]/g,'')}
+function hay(r){
+  var k=KL[kindOf(r)]||'';
+  return [norm(numOf(r)),norm(r.code),norm(nameOf(r)),norm(k),norm(o(r).note||''),norm(r.floor+' этаж'),norm('часть '+CY[r.wing])];
+}
+function search(q){
+  var toks=q.split(/\s+/).map(norm).filter(Boolean);
+  if(!toks.length)return [];
+  var out=[];
+  ROOMS.forEach(function(r){
+    var h=hay(r),all=h.join('|'),ok=true,score=0;
+    toks.forEach(function(t){
+      if(all.indexOf(t)<0){ok=false;return}
+      if(h[0]===t||h[1]===t)score+=100;
+      else if(h[0].indexOf(t)===0||h[1].indexOf(t)===0)score+=50;
+      else if(h[2].indexOf(t)>=0)score+=20;
+      else score+=5;
+    });
+    if(ok)out.push({r:r,s:score});
+  });
+  out.sort(function(a,b){return b.s-a.s||(a.r.id<b.r.id?-1:1)});
+  return out.map(function(x){return x.r});
+}
+
+/* ───────────── маршруты ───────────── */
+function dedupe(pts){var o2=[];pts.forEach(function(p){var l=o2[o2.length-1];if(!l||Math.abs(l[0]-p[0])>0.5||Math.abs(l[1]-p[1])>0.5)o2.push(p)});return o2}
+function legTo(p,room,fromX){
+  var d=room.door,pts=[[fromX,p.yc]];
+  if(d[2]==='v'){pts.push([d[0],p.yc]);pts.push([d[0]-70,d[1]])}
+  else{pts.push([d[0],p.yc]);pts.push([d[0],d[1]]);pts.push([d[0],d[1]+(room.side==='N'?-34:34)])}
+  return dedupe(pts);
+}
+function towerLeg(p,t){return [[t.door,p.cN-12],[t.door,p.yc]]}
+function sideWord(room,heading){
+  if(!room.side)return 'впереди';
+  var northLeft=heading>0;
+  return ((room.side==='N')===northLeft)?'слева':'справа';
+}
+function buildRoute(room,start){
+  var legs=[],steps=[];
+  var f=room.floor,w=room.wing;
+  var A=PL[f+'A'],B=PL[f+'B'],P=PL[room.planKey];
+  var nm=numOf(room);
+  function finalStep(heading,prefix){
+    if(room.door[2]==='v')return (prefix||'')+'В конце коридора вход в помещение '+nm+'.';
+    return (prefix||'')+'Помещение '+nm+': дверь '+sideWord(room,heading)+' по ходу.';
+  }
+  function fromTower(plan,tower,floorNum,intro){
+    // выход с лестницы лицом в коридор: восток — налево, запад — направо
+    var yc=plan.yc;
+    return {plan:plan,pts:towerLeg(plan,tower)};
+  }
+  var tA=A&&A.towers[0], tB=B&&B.towers[0];
+  var ENT_TOWER_X=PL['1A'].towers[0].door;
+
+  function upperFromA(){
+    // стоим на выходе из лестницы А на этаже f
+    var t=A.towers[0];
+    var base=towerLeg(A,t);
+    if(w==='A'){
+      var l=legTo(A,room,t.door);legs.push({planKey:A.key,pts:dedupe(base.concat(l))});
+      var dx=room.door[0]-t.door;
+      if(Math.abs(dx)<30)steps.push({t:'Выйдя с лестницы, помещение '+nm+' рядом: дверь '+(room.side==='N'?'за спиной у стены лестницы':'напротив')+'.',f:f});
+      else steps.push({t:'Выйдя с лестницы, поверните '+(dx>0?'налево':'направо')+' и идите по коридору. '+finalStep(dx>0?1:-1),f:f});
+    }else{
+      var endA=[A.outer[2],A.yc];
+      legs.push({planKey:A.key,pts:dedupe(base.concat([[A.outer[2],A.yc]])),cross:true});
+      steps.push({t:'Выйдя с лестницы, поверните налево и дойдите до конца части А: коридор продолжается в части Б.',f:f});
+      var lb=legTo(B,room,B.outer[0]);
+      legs.push({planKey:B.key,pts:lb,cross:true});
+      steps.push({t:'В части Б идите прямо по коридору. '+finalStep(1),f:f});
+    }
+  }
+  function upperFromB(){
+    if(!tB){
+      steps.push({t:'На этаже '+f+' план части Б пока не добавлен: от лестницы Б идите по коридору к части А.',f:f});
+      var la0=legTo(A,room,A.outer[2]);legs.push({planKey:A.key,pts:la0,cross:true});
+      steps.push({t:'Перейдя в часть А, идите прямо по коридору. '+finalStep(-1),f:f});return;
+    }
+    var t=tB,base=towerLeg(B,t);
+    if(w==='B'){
+      var l=legTo(B,room,t.door);legs.push({planKey:B.key,pts:dedupe(base.concat(l))});
+      var dx=room.door[0]-t.door;
+      if(Math.abs(dx)<30)steps.push({t:'Выйдя с лестницы, помещение '+nm+' рядом.',f:f});
+      else steps.push({t:'Выйдя с лестницы, поверните '+(dx>0?'налево':'направо')+' и идите по коридору. '+finalStep(dx>0?1:-1),f:f});
+    }else{
+      legs.push({planKey:B.key,pts:dedupe(base.concat([[B.outer[0],B.yc]])),cross:true});
+      steps.push({t:'Выйдя с лестницы, поверните направо и дойдите до конца части Б: коридор продолжается в части А.',f:f});
+      var la=legTo(A,room,A.outer[2]);legs.push({planKey:A.key,pts:la,cross:true});
+      steps.push({t:'В части А идите прямо по коридору. '+finalStep(-1),f:f});
+    }
+  }
+
+  if(start==='entrance'){
+    var E=PL['1A'].entrance,p1=PL['1A'];
+    steps.push({t:'Войдите в здание через вход с крыльцом.',f:1});
+    if(f===1){
+      var pts=[E,[E[0],p1.yc]].concat(legTo(p1,room,E[0]));
+      legs.push({planKey:'1A',pts:dedupe(pts),start:E});
+      var dx1=room.door[0]-E[0];
+      if(Math.abs(dx1)<30)steps.push({t:'Помещение '+nm+' прямо перед вами у входа.',f:1});
+      else steps.push({t:'Пройдите прямо до главного коридора, поверните '+(dx1>0?'направо':'налево')+' и идите вдоль него. '+finalStep(dx1>0?1:-1),f:1});
+    }else{
+      var tw=p1.towers[0];
+      legs.push({planKey:'1A',pts:dedupe([E,[E[0],p1.yc],[tw.door,p1.yc],[tw.door,p1.cN-12]]),start:E,stairs:true});
+      steps.push({t:'Пройдите прямо до главного коридора, поверните '+(tw.door>E[0]?'направо':'налево')+' и дойдите до лестницы А (центральная лестничная клетка).',f:1});
+      steps.push({t:'Поднимитесь по лестнице А на '+f+' этаж.',f:f});
+      upperFromA();
+    }
+  }else if(start==='A'){
+    var tt=A.towers[0];
+    steps.push({t:'Встаньте на лестнице А'+(f===1?'':' на '+f+' этаже')+'. Если вы на другом этаже, поднимитесь или спуститесь на '+f+' этаж.',f:f});
+    if(f===1){
+      var l1=legTo(A,room,tt.door);
+      legs.push({planKey:A.key,pts:dedupe([[tt.door,A.cN-12],[tt.door,A.yc]].concat(l1)),start:[tt.door,A.cN-12]});
+      var dd=room.door[0]-tt.door;
+      steps.push({t:(Math.abs(dd)<30?'Помещение рядом с лестницей. ':'Выйдя с лестницы, поверните '+(dd>0?'налево':'направо')+' и идите по коридору. ')+finalStep(dd>0?1:-1),f:1});
+    }else upperFromA();
+    if(legs[0])legs[0].start=legs[0].pts[0];
+  }else{
+    steps.push({t:'Встаньте на лестнице Б'+(tB?' на '+f+' этаже':'')+'. Если вы на другом этаже, поднимитесь или спуститесь на '+f+' этаж.',f:f});
+    upperFromB();
+    if(legs[0])legs[0].start=legs[0].pts[0];
+  }
+  var last=legs.filter(function(l){return l.planKey===room.planKey}).pop();
+  return {legs:legs,steps:steps,end:last?last.pts[last.pts.length-1]:null};
+}
+
+/* ───────────── рендер плана ───────────── */
+var SVG='http://www.w3.org/2000/svg';
+var layoutCache=null;
+function layoutFloor(f){
+  var items=[],y=0,W=0;
+  ['A','B'].forEach(function(w){
+    var p=PL[f+w];
+    if(p){
+      items.push({p:p,ox:0,oy:y,tx:-p.vb[0],ty:y-p.vb[1],w:p.vb[2],h:p.vb[3]});
+      y+=p.vb[3]+10;W=Math.max(W,p.vb[2]);
+    }else{
+      items.push({missing:true,wing:w,ox:0,oy:y,w:1300,h:190});y+=200;W=Math.max(W,1300);
+    }
+  });
+  return {items:items,W:W,H:y};
+}
+function fitText(txt,w,max){
+  var fs=max,cw=0.62;
+  while(fs>8&&txt.length*fs*cw>w-8)fs-=1;
+  return fs;
+}
+function planGroup(it,f){
+  var p=it.p,s='';
+  var matchSet=st.q?st._match:null;
+  s+='<g transform="translate('+it.tx+','+it.ty+')">';
+  // оболочка
+  p.shell.forEach(function(r){s+='<rect class="sh-s" x="'+r[0]+'" y="'+r[1]+'" width="'+(r[2]-r[0])+'" height="'+(r[3]-r[1])+'"/>'});
+  p.shell.forEach(function(r){s+='<rect class="sh-f" x="'+r[0]+'" y="'+r[1]+'" width="'+(r[2]-r[0])+'" height="'+(r[3]-r[1])+'"/>'});
+  // коридор
+  var cx1=p.outer[0],cx2=p.outer[2];
+  s+='<rect class="corr" x="'+cx1+'" y="'+p.cN+'" width="'+(cx2-cx1)+'" height="'+(p.cS-p.cN)+'"/>';
+  if(p.entrance){s+='<rect class="corr" x="1288" y="590" width="124" height="58"/>'}
+  // декор (крыльцо)
+  p.decor.forEach(function(d){
+    var r=d.r,n=Math.floor((r[3]-r[1])/12);
+    s+='<rect class="decor" x="'+r[0]+'" y="'+r[1]+'" width="'+(r[2]-r[0])+'" height="'+(r[3]-r[1])+'" rx="3"/>';
+    for(var i=1;i<n;i++)s+='<line class="step-l" x1="'+r[0]+'" x2="'+r[2]+'" y1="'+(r[1]+i*12)+'" y2="'+(r[1]+i*12)+'"/>';
+    s+='<text class="dlbl" x="'+((r[0]+r[2])/2)+'" y="'+((r[1]+r[3])/2+5)+'"><tspan style="paint-order:stroke;stroke:var(--surface);stroke-width:5px">'+d.l+'</tspan></text>';
+  });
+  // помещения
+  p.rooms.forEach(function(r){
+    var cls='room'+(r.space?' space':'');
+    if(!r.space){
+      cls+=' k-'+kindOf(r);
+      if(st.sel===r.id)cls+=' sel';
+      else if(matchSet&&matchSet[r.id])cls+=' match';
+    }
+    s+='<rect class="'+cls+'" data-room="'+(r.space?'':r.id)+'" x="'+r.x1+'" y="'+r.y1+'" width="'+(r.x2-r.x1)+'" height="'+(r.y2-r.y1)+'"/>';
+  });
+  // лестницы
+  p.towers.forEach(function(t){
+    s+='<rect class="tower" x="'+t.x1+'" y="'+t.y1+'" width="'+(t.x2-t.x1)+'" height="'+(t.y2-t.y1)+'"/>';
+    for(var y=t.y1+14;y<t.y2-70;y+=13)s+='<line class="step-l" x1="'+(t.x1+8)+'" x2="'+(t.x2-8)+'" y1="'+y+'" y2="'+y+'"/>';
+    s+='<text class="tlbl" x="'+((t.x1+t.x2)/2)+'" y="'+(t.y2-28)+'">Лестница '+CY[t.key]+'</text>';
+  });
+  // двери
+  p.rooms.forEach(function(r){
+    if(r.space||!r.door)return;
+    var d=r.door;
+    if(d[2]==='v')s+='<line class="door" x1="'+d[0]+'" x2="'+d[0]+'" y1="'+(d[1]-15)+'" y2="'+(d[1]+15)+'"/>';
+    else s+='<line class="door" x1="'+(d[0]-14)+'" x2="'+(d[0]+14)+'" y1="'+d[1]+'" y2="'+d[1]+'"/>';
+  });
+  p.towers.forEach(function(t){s+='<line class="door" x1="'+(t.door-17)+'" x2="'+(t.door+17)+'" y1="'+p.cN+'" y2="'+p.cN+'"/>'});
+  if(p.entrance)s+='<line class="door" x1="1304" x2="1396" y1="590" y2="590" style="stroke-width:5"/>';
+  // окна
+  var wins=p.win;
+  if(!wins){
+    wins=[];var o2=p.outer;
+    for(var x=o2[0]+34;x<o2[2]-34;x+=62){
+      var inT=p.towers.some(function(t){return x>t.x1-18&&x<t.x2+18});
+      if(!inT)wins.push([x,x+26,o2[1]]);
+      wins.push([x,x+26,o2[3]]);
+    }
+  }else{
+    var w2=[];wins.forEach(function(sp){for(var x=sp[0];x<sp[1];x+=62)w2.push([x,Math.min(x+26,sp[1]),sp[2]])});wins=w2;
+  }
+  wins.forEach(function(w){s+='<line class="win" x1="'+w[0]+'" x2="'+w[1]+'" y1="'+w[2]+'" y2="'+w[2]+'"/>'});
+  // подписи
+  p.rooms.forEach(function(r){
+    if(r.space)return;
+    var cx=(r.x1+r.x2)/2,cy=(r.y1+r.y2)/2,w=r.x2-r.x1;
+    if(r.side==='N')cy=(r.y1+r.y2)/2+4;
+    var txt=numOf(r),nm=nameOf(r),kd=kindOf(r);
+    var sel=st.sel===r.id;
+    var fs=fitText(txt,w,19);
+    var big=(r.y2-r.y1)>120;
+    var sub=nm||(kd!=='room'?KL[kd]:'');
+    var showSub=sub&&w>=96;
+    var y0=showSub?cy-4:cy+6;
+    s+='<text class="rc'+(sel?' room-sel-t':'')+'" x="'+cx+'" y="'+y0+'" font-size="'+fs+'">'+esc(txt)+'</text>';
+    if(showSub){
+      var sfs=fitText(sub,w,14);
+      s+='<text class="rn'+(sel?' room-sel-t':'')+'" x="'+cx+'" y="'+(y0+20)+'" font-size="'+sfs+'">'+esc(sub)+'</text>';
+    }
+  });
+  // вход
+  if(p.entrance){
+    s+='<rect class="exit" x="1305" y="613" width="90" height="24" rx="7"/><text class="exit-t" x="1350" y="630">Вход</text>';
+  }
+  // заголовок части
+  s+='<text class="plbl" x="'+(p.vb[0]+16)+'" y="'+(p.vb[1]+34)+'">Часть '+CY[p.wing]+'</text>';
+  s+='<text class="psub" x="'+(p.vb[0]+120)+'" y="'+(p.vb[1]+34)+'">'+f+' этаж</text>';
+  // маршрут
+  if(route){
+    route.legs.forEach(function(l){
+      if(l.planKey!==p.key)return;
+      var pts=l.pts.map(function(q){return q[0]+','+q[1]}).join(' ');
+      s+='<polyline class="route-h" points="'+pts+'"/><polyline class="route" points="'+pts+'"/>';
+      if(l.start)s+='<circle class="mk-start" cx="'+l.start[0]+'" cy="'+l.start[1]+'" r="11"/>';
+    });
+    var r2=st.sel&&RB[st.sel];
+    if(r2&&r2.planKey===p.key&&route.end){
+      s+='<circle class="mk-end" cx="'+route.end[0]+'" cy="'+route.end[1]+'" r="12"/>';
+    }
+  }
+  s+='</g>';
+  return s;
+}
+function renderMap(){
+  var f=st.floor,L=layoutFloor(f);layoutCache=L;
+  var s='';
+  L.items.forEach(function(it){
+    if(it.missing){
+      s+='<g transform="translate(0,'+it.oy+')"><rect class="missing" x="40" y="20" width="'+(it.w-80)+'" height="'+(it.h-50)+'" rx="14"/>'+
+         '<text class="plbl" x="64" y="64">Часть '+CY[it.wing]+'</text><text class="psub" x="180" y="64">'+f+' этаж</text>'+
+         '<text class="dlbl" style="text-anchor:start;font-size:17px" x="64" y="112">План этой части пока не добавлен.</text>'+
+         '<text class="dlbl" style="text-anchor:start;font-size:14px" x="64" y="138">Нужна фотография эвакуационного плана '+f+' этажа, часть '+CY[it.wing]+'.</text></g>';
+    }
+  });
+  var items=L.items.filter(function(i){return !i.missing});
+  // переход между частями
+  if(items.length===2){
+    var a=items[0],b=items[1];
+    var ax=a.tx+a.p.outer[2],ay=a.ty+a.p.yc,bx=b.tx+b.p.outer[0],by=b.ty+b.p.yc;
+    var gy=(a.oy+a.h+b.oy)/2;
+    var on=route&&route.legs.some(function(l){return l.cross});
+    s+='<path class="link'+(on?' on':'')+'" d="M'+(ax+6)+','+ay+' H'+(ax+40)+' V'+gy+' H'+(bx-40)+' V'+by+' H'+(bx-6)+'"/>';
+    s+='<text class="dlbl" x="'+((ax+bx)/2)+'" y="'+(gy-8)+'">коридор продолжается в части Б</text>';
+  }
+  L.items.forEach(function(it){if(!it.missing)s+=planGroup(it,f)});
+  $('map').innerHTML=s;
+}
+
+/* ───────────── вид: масштаб и перемещение ───────────── */
+function mapSize(){var r=$('mapwrap').getBoundingClientRect();return {w:Math.max(r.width,50),h:Math.max(r.height,50)}}
+function setView(v){view=v;$('map').setAttribute('viewBox',v.x+' '+v.y+' '+v.w+' '+v.h)}
+function conform(v){ // подгоняем пропорции окна
+  var m=mapSize(),ar=m.w/m.h,cx=v.x+v.w/2,cy=v.y+v.h/2,w=v.w,h=v.h;
+  if(w/h<ar)w=h*ar;else h=w/ar;
+  return {x:cx-w/2,y:cy-h/2,w:w,h:h};
+}
+var anim=0;
+function animateTo(t,instant){
+  t=conform(t);
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(instant||reduce||!view){setView(t);return}
+  var f0=view,t0=performance.now(),D=260;cancelAnimationFrame(anim);
+  (function step(now){
+    var k=Math.min(1,(now-t0)/D);k=1-Math.pow(1-k,3);
+    setView({x:f0.x+(t.x-f0.x)*k,y:f0.y+(t.y-f0.y)*k,w:f0.w+(t.w-f0.w)*k,h:f0.h+(t.h-f0.h)*k});
+    if(k<1)anim=requestAnimationFrame(step);
+  })(t0);
+}
+function fitAll(instant){var L=layoutCache;animateTo({x:0,y:0,w:L.W,h:L.H},instant)}
+function planOffset(key){var it=layoutCache.items.filter(function(i){return i.p&&i.p.key===key})[0];return it?{tx:it.tx,ty:it.ty}:{tx:0,ty:0}}
+function focusSel(){
+  var r=st.sel&&RB[st.sel];if(!r||r.floor!==st.floor){fitAll();return}
+  var t=planOffset(r.planKey);
+  var b={x1:r.x1,y1:r.y1,x2:r.x2,y2:r.y2};
+  function grow(x,y){b.x1=Math.min(b.x1,x);b.x2=Math.max(b.x2,x);b.y1=Math.min(b.y1,y);b.y2=Math.max(b.y2,y)}
+  if(route){
+    route.legs.forEach(function(l){
+      if(l.planKey!==r.planKey)return;
+      l.pts.forEach(function(q){if(Math.abs(q[0]-r.door[0])<=(mapSize().w<520?480:760))grow(q[0],q[1])});
+      // начало отрезка рядом
+    });
+  }
+  var pad=70;
+  var v={x:b.x1+t.tx-pad,y:b.y1+t.ty-pad,w:(b.x2-b.x1)+pad*2,h:(b.y2-b.y1)+pad*2};
+  var m=mapSize();
+  var minW=m.w<520?620:1300;
+  if(v.w<minW){var cx=v.x+v.w/2;v.x=cx-minW/2;v.w=minW}
+  var L=layoutCache;
+  if(v.w>L.W*0.98){fitAll();return}
+  var vc=conform(v);
+  vc.x=Math.max(0,Math.min(vc.x,L.W-vc.w));
+  vc.y=Math.max(0,Math.min(vc.y,L.H-vc.h));
+  animateTo(vc);
+}
+function zoomBy(k,cx,cy){
+  var m=mapSize(),v=view;
+  if(cx==null){cx=v.x+v.w/2;cy=v.y+v.h/2}
+  var nw=Math.min(Math.max(v.w*k,260),layoutCache.W*1.5),nh=nw*(v.h/v.w);
+  var fx=(cx-v.x)/v.w,fy=(cy-v.y)/v.h;
+  setView({x:cx-fx*nw,y:cy-fy*nh,w:nw,h:nh});
+}
+(function pointerSetup(){
+  var svg=$('map'),pts={},drag=null,moved=false,pinch=null;
+  function toSvg(cx,cy){var r=svg.getBoundingClientRect();return [view.x+(cx-r.left)/r.width*view.w,view.y+(cy-r.top)/r.height*view.h]}
+  svg.addEventListener('pointerdown',function(e){
+    svg.setPointerCapture&&svg.setPointerCapture(e.pointerId);
+    pts[e.pointerId]={x:e.clientX,y:e.clientY};moved=false;
+    var ids=Object.keys(pts);
+    if(ids.length===1)drag={x:e.clientX,y:e.clientY,v:Object.assign({},view)};
+    if(ids.length===2){var a=pts[ids[0]],b=pts[ids[1]];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),v:Object.assign({},view)};drag=null}
+  });
+  svg.addEventListener('pointermove',function(e){
+    if(!pts[e.pointerId])return;
+    pts[e.pointerId]={x:e.clientX,y:e.clientY};
+    var ids=Object.keys(pts);
+    if(pinch&&ids.length===2){
+      var a=pts[ids[0]],b=pts[ids[1]],d=Math.hypot(a.x-b.x,a.y-b.y);
+      var k=pinch.d/d,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+      var r=svg.getBoundingClientRect();
+      var cx=pinch.v.x+(mx-r.left)/r.width*pinch.v.w,cy=pinch.v.y+(my-r.top)/r.height*pinch.v.h;
+      var nw=Math.min(Math.max(pinch.v.w*k,260),layoutCache.W*1.5),nh=nw*(pinch.v.h/pinch.v.w);
+      var fx=(cx-pinch.v.x)/pinch.v.w,fy=(cy-pinch.v.y)/pinch.v.h;
+      setView({x:cx-fx*nw,y:cy-fy*nh,w:nw,h:nh});moved=true;return;
+    }
+    if(drag){
+      var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      if(Math.abs(dx)+Math.abs(dy)>5){moved=true;svg.classList.add('drag')}
+      if(moved){var r2=svg.getBoundingClientRect();setView({x:drag.v.x-dx/r2.width*drag.v.w,y:drag.v.y-dy/r2.height*drag.v.h,w:drag.v.w,h:drag.v.h})}
+    }
+  });
+  function up(e){delete pts[e.pointerId];if(Object.keys(pts).length<2)pinch=null;if(!Object.keys(pts).length){drag=null;svg.classList.remove('drag')}}
+  svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+  svg.addEventListener('wheel',function(e){
+    e.preventDefault();var p=toSvg(e.clientX,e.clientY);zoomBy(e.deltaY>0?1.15:1/1.15,p[0],p[1]);
+  },{passive:false});
+  svg.addEventListener('click',function(e){
+    if(moved){moved=false;return}
+    var el=e.target.closest&&e.target.closest('[data-room]');
+    if(el&&el.getAttribute('data-room'))select(el.getAttribute('data-room'),{fromMap:true});
+  });
+})();
+
+/* ───────────── интерфейс ───────────── */
+function toast(t){var e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(function(){e.hidden=true},2200)}
+
+function renderFloors(){
+  var h='';
+  FLOORS.forEach(function(f){
+    var has=route&&route.legs.some(function(l){return PL[l.planKey].floor===f});
+    h+='<button role="tab" data-f="'+f+'" aria-selected="'+(st.floor===f)+'" class="'+(has?'hasroute':'')+'">'+f+' этаж</button>';
+  });
+  $('floors').innerHTML=h;
+}
+function chipHtml(r){
+  var nm=nameOf(r);
+  return '<button class="chip" data-r="'+r.id+'" aria-current="'+(st.sel===r.id)+'">'+esc(numOf(r))+(nm?'<i>'+esc(nm)+'</i>':'')+'</button>';
+}
+function renderBrowse(){
+  var h='';
+  FLOORS.forEach(function(f){
+    ['A','B'].forEach(function(w){
+      var list=ROOMS.filter(function(r){return r.floor===f&&r.wing===w});
+      if(!list.length)return;
+      h+='<div class="fgroup"><div class="rsub" style="margin-bottom:6px;font-weight:700">'+f+' этаж · часть '+CY[w]+'</div><div class="chips">'+list.map(chipHtml).join('')+'</div></div>';
+    });
+  });
+  $('browseBody').innerHTML=h;
+}
+function renderDetails(){
+  var d=$('details'),r=st.sel&&RB[st.sel];
+  if(!r){d.innerHTML='<p class="lbl">Помещение</p><p class="empty">Найдите кабинет в поиске или нажмите на помещение на плане. Здесь появится маршрут.</p>';return}
+  var nm=nameOf(r),kd=kindOf(r),note=(o(r).note||'').trim();
+  var h='<div class="dhead"><div><div class="dnum">'+esc(numOf(r))+'</div>'+(nm?'<p class="dname">'+esc(nm)+'</p>':'<p class="dname">'+esc(KL[kd])+'</p>')+'</div>'+
+    '<button class="btn small" id="clearSel">Сбросить</button></div>';
+  h+='<div class="tags"><span class="tag">'+whereOf(r)+'</span>'+(nm&&kd!=='room'?'<span class="tag">'+esc(KL[kd])+'</span>':'')+
+     (isProv(r)?'<span class="tag warn" title="Номер на плане условный: этаж, часть, порядковый номер">условный номер</span>':'')+'</div>';
+  if(note)h+='<p style="margin:10px 0 0">'+esc(note)+'</p>';
+  if(route){
+    h+='<p class="lbl" style="margin-top:16px">Маршрут</p><ol class="steps">';
+    route.steps.forEach(function(s,i){
+      h+='<li><button data-sf="'+s.f+'" class="'+(s.f===st.floor?'on':'')+'"><span>'+esc(s.t)+'</span><span class="fl">'+s.f+' эт.</span></button></li>';
+    });
+    h+='</ol>';
+  }
+  d.innerHTML=h;
+}
+function renderNote(){
+  var anyProv=ROOMS.some(isProv);
+  $('note').innerHTML=anyProv?'Номера на плане условные: <b>1312</b> значит 2 этаж, часть А, помещение 12. Настоящие номера вводятся в режиме «Разметка».':'';
+}
+function renderStart(){
+  [].forEach.call($('startSeg').querySelectorAll('button'),function(b){b.setAttribute('aria-checked',String(b.getAttribute('data-s')===st.start))});
+}
+function renderDD(){
+  var dd=$('dd'),q=$('q').value.trim();
+  if(!q||!st.ddOpen){dd.hidden=true;$('q').setAttribute('aria-expanded','false');return}
+  var list=search(q);st.ddList=list.slice(0,8);
+  var h='';
+  if(!list.length)h='<li class="none">Ничего не найдено. Попробуйте номер, например 2А-07, или «2 этаж».</li>';
+  st.ddList.forEach(function(r,i){
+    var nm=nameOf(r);
+    h+='<li role="option" data-r="'+r.id+'" aria-selected="'+(i===st.ddIdx)+'"><span class="code">'+esc(numOf(r))+'</span><span class="rmeta"><span class="rname">'+esc(nm||KL[kindOf(r)])+'</span><span class="rsub">'+whereOf(r)+'</span></span></li>';
+  });
+  if(list.length>8)h+='<li class="none">Ещё '+(list.length-8)+'. Уточните запрос.</li>';
+  dd.innerHTML=h;dd.hidden=false;$('q').setAttribute('aria-expanded','true');
+}
+function computeMatches(){
+  st._match=null;var q=$('q').value.trim();
+  if(!q)return;
+  var l=search(q);if(l.length&&l.length<=14){st._match={};l.forEach(function(r){st._match[r.id]=1})}
+}
+function refreshRoute(){
+  var r=st.sel&&RB[st.sel];
+  route=r?buildRoute(r,st.start):null;
+}
+function renderAll(opts){
+  opts=opts||{};
+  computeMatches();refreshRoute();
+  renderFloors();renderMap();renderDetails();renderBrowse();renderStart();renderNote();
+  if(st.edit)renderEditor(true);
+  if(opts.focus)focusSel();
+}
+function select(id,opts){
+  opts=opts||{};
+  var r=RB[id];if(!r)return;
+  st.sel=id;st.floor=r.floor;st.ddOpen=false;
+  if(!opts.keepQ)$('q').value=numOf(r);
+  renderDD();
+  renderAll({focus:true});
+  try{history.replaceState(null,'','#r-'+id)}catch(e){}
+  if(window.innerWidth<=900&&!opts.fromMap){var mc=document.querySelector('.mapcard');mc&&mc.scrollIntoView({behavior:'smooth',block:'start'})}
+  if(st.edit)renderEditor();
+}
+function clearSel(){
+  st.sel=null;route=null;
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  renderAll();fitAll();
+}
+
+/* ───────────── редактор ───────────── */
+function renderEditor(keepFocus){
+  var r=st.sel&&RB[st.sel],f='';
+  if(r){
+    var v=o(r);
+    f='<div class="form"><label class="full">Выбрано<input value="'+esc(r.code+' · '+whereOf(r))+'" readonly></label>'+
+      '<label>Номер<input id="edNum" value="'+esc(v.num||'')+'" placeholder="'+esc(r.code)+'" maxlength="16"></label>'+
+      '<label>Тип<select id="edKind">'+KINDS.map(function(k){return '<option value="'+k[0]+'"'+((v.kind||r.kind)===k[0]?' selected':'')+'>'+k[1]+'</option>'}).join('')+'</select></label>'+
+      '<label class="full">Название<input id="edName" value="'+esc(v.name||'')+'" placeholder="Например: Информатика" maxlength="60"></label>'+
+      '<label class="full">Заметка<textarea id="edNote" rows="2" maxlength="160" placeholder="Например: вход со стороны лестницы">'+esc(v.note||'')+'</textarea></label></div>'+
+      '<div class="btnrow"><button class="btn small" id="edClear">Очистить это помещение</button></div>';
+  }else f='<p>Выберите помещение на плане, чтобы изменить его данные.</p>';
+  if(!keepFocus||!document.activeElement||!$('edForm').contains(document.activeElement))$('edForm').innerHTML=f;
+  var t='<thead><tr><th>Код</th><th>Номер</th><th>Название</th></tr></thead><tbody>';
+  FLOORS.forEach(function(fl){['A','B'].forEach(function(w){
+    var list=ROOMS.filter(function(x){return x.floor===fl&&x.wing===w});if(!list.length)return;
+    t+='<tr class="gh"><td colspan="3">'+fl+' этаж · часть '+CY[w]+'</td></tr>';
+    list.forEach(function(x){var v=o(x);
+      t+='<tr><td>'+x.code+'</td><td><input data-tn="'+x.id+'" value="'+esc(v.num||'')+'" aria-label="Номер '+x.code+'" maxlength="16"></td><td><input data-tm="'+x.id+'" value="'+esc(v.name||'')+'" aria-label="Название '+x.code+'" maxlength="60"></td></tr>';});
+  })});
+  t+='</tbody>';
+  if(!keepFocus||!$('tbl').contains(document.activeElement))$('tbl').innerHTML=t;
+  $('jsonbox').placeholder='Здесь появится JSON. Чтобы загрузить данные, вставьте их сюда и нажмите «Применить».';
+}
+function setOv(id,k,val){
+  var cur=ov[id]||{};cur[k]=val;
+  if(!cur.num&&!cur.name&&!cur.note&&(!cur.kind||cur.kind===RB[id].kind))delete ov[id];else ov[id]=cur;
+  saveOv();
+}
+function afterEdit(){computeMatches();renderMap();renderBrowse();renderDetails();renderNote()}
+
+/* ───────────── события ───────────── */
+$('q').addEventListener('input',function(){st.ddOpen=true;st.ddIdx=-1;renderDD();computeMatches();renderMap()});
+$('q').addEventListener('focus',function(){if($('q').value.trim()){st.ddOpen=true;renderDD()}});
+$('q').addEventListener('keydown',function(e){
+  var n=st.ddList.length;
+  if(e.key==='ArrowDown'){e.preventDefault();st.ddOpen=true;st.ddIdx=Math.min(n-1,st.ddIdx+1);renderDD()}
+  else if(e.key==='ArrowUp'){e.preventDefault();st.ddIdx=Math.max(0,st.ddIdx-1);renderDD()}
+  else if(e.key==='Enter'){var r=st.ddList[Math.max(0,st.ddIdx)];if(r){e.preventDefault();select(r.id)}}
+  else if(e.key==='Escape'){st.ddOpen=false;renderDD()}
+});
+$('dd').addEventListener('mousedown',function(e){e.preventDefault()});
+$('dd').addEventListener('click',function(e){var li=e.target.closest('[data-r]');if(li)select(li.getAttribute('data-r'))});
+document.addEventListener('click',function(e){if(!e.target.closest('.sbox')&&st.ddOpen){st.ddOpen=false;renderDD()}});
+$('q').addEventListener('search',function(){if(!$('q').value){st.ddOpen=false;renderDD();computeMatches();renderMap()}});
+
+$('startSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-s]');if(!b)return;
+  st.start=b.getAttribute('data-s');renderStart();
+  if(st.sel){refreshRoute();renderFloors();renderMap();renderDetails();focusSel()}
+});
+$('floors').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-f]');if(!b)return;
+  st.floor=+b.getAttribute('data-f');renderFloors();renderMap();renderDetails();
+  var r=st.sel&&RB[st.sel];
+  if(r&&r.floor===st.floor)focusSel();else fitAll(true);
+});
+$('browseBody').addEventListener('click',function(e){var c=e.target.closest('[data-r]');if(c)select(c.getAttribute('data-r'))});
+$('details').addEventListener('click',function(e){
+  if(e.target.closest('#clearSel')){clearSel();$('q').value='';return}
+  var b=e.target.closest('button[data-sf]');
+  if(b){st.floor=+b.getAttribute('data-sf');renderFloors();renderMap();renderDetails();
+    var r=st.sel&&RB[st.sel];
+    if(r&&r.floor===st.floor)focusSel();else{
+      // показать маршрут на выбранном этаже целиком
+      fitAll();
+    }}
+});
+$('zin').addEventListener('click',function(){zoomBy(1/1.4)});
+$('zout').addEventListener('click',function(){zoomBy(1.4)});
+$('zfit').addEventListener('click',function(){fitAll()});
+window.addEventListener('resize',function(){if(view)setView(conform(view))});
+
+$('editBtn').addEventListener('click',function(){
+  st.edit=!st.edit;$('editBtn').setAttribute('aria-pressed',String(st.edit));
+  $('editor').hidden=!st.edit;
+  if(st.edit){renderEditor();$('jsonbox').value=JSON.stringify(ov,null,1);$('editor').scrollIntoView({behavior:'smooth',block:'nearest'})}
+});
+$('editor').addEventListener('input',function(e){
+  var t=e.target,id=st.sel;
+  if(t.id==='edNum'&&id){setOv(id,'num',t.value.trim());renderMap();syncTbl(id)}
+  else if(t.id==='edName'&&id){setOv(id,'name',t.value.trim());renderMap();syncTbl(id)}
+  else if(t.id==='edNote'&&id){setOv(id,'note',t.value.trim())}
+  else if(t.getAttribute('data-tn')){setOv(t.getAttribute('data-tn'),'num',t.value.trim());renderMap()}
+  else if(t.getAttribute('data-tm')){setOv(t.getAttribute('data-tm'),'name',t.value.trim());renderMap()}
+});
+function syncTbl(id){
+  var a=document.querySelector('[data-tn="'+id+'"]'),b=document.querySelector('[data-tm="'+id+'"]');
+  if(a&&document.activeElement!==a)a.value=(ov[id]&&ov[id].num)||'';
+  if(b&&document.activeElement!==b)b.value=(ov[id]&&ov[id].name)||'';
+}
+$('editor').addEventListener('change',function(e){
+  var t=e.target;
+  if(t.id==='edKind'&&st.sel){setOv(st.sel,'kind',t.value);}
+  $('jsonbox').value=JSON.stringify(ov,null,1);
+  afterEdit();
+});
+$('editor').addEventListener('click',function(e){
+  var t=e.target;
+  if(t.id==='edClear'&&st.sel){delete ov[st.sel];saveOv();renderEditor();afterEdit();$('jsonbox').value=JSON.stringify(ov,null,1)}
+  if(t.id==='jsonCopy'){
+    var txt=JSON.stringify(ov,null,1);$('jsonbox').value=txt;
+    var done=function(){toast('JSON скопирован')};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,function(){$('jsonbox').select();toast('Выделено: нажмите Ctrl+C')});
+    else{$('jsonbox').select();toast('Выделено: нажмите Ctrl+C')}
+  }
+  if(t.id==='jsonApply'){
+    try{
+      var j=JSON.parse($('jsonbox').value||'{}');var n={};
+      Object.keys(j).forEach(function(k){if(RB[k]&&j[k]&&typeof j[k]==='object')n[k]={num:String(j[k].num||'').slice(0,16),name:String(j[k].name||'').slice(0,60),kind:j[k].kind&&KL[j[k].kind]?j[k].kind:undefined,note:String(j[k].note||'').slice(0,160)}});
+      ov=n;saveOv();renderEditor();renderAll();toast('Данные применены: '+Object.keys(n).length)
+    }catch(err){toast('Не удалось прочитать JSON')}
+  }
+  if(t.id==='jsonReset'){ov={};saveOv();$('jsonbox').value='{}';renderEditor();renderAll();toast('Все номера сброшены')}
+});
+
+{
+ "1A-01"; {
+  "num"; "Актовый зал"
+  "name"; ""
+  "note"; ""
+ }
+ "1A-02"; {
+  "num"; "-"
+  "name"; ""
+  "note"; ""
+ }
+ "1A-03"; {
+  "num"; "Туалет М"
+  "name"; ""
+  "note"; ""
+ }
+ "1A-04"; {
+  "num"; "Туалет Ж"
+  "name"; ""
+  "note"; ""
+ }
+ "1A-05"; {
+  "num"; "-"
+  "name"; ""
+  "note"; ""
+ }
+ "1A-08"; {
+  "num"; "Раздевалка"
+  "name"; ""
+  "note"; ""
+ }
+ "1A-07"; {
+  "num"; "Раздевалка"
+  "name"; ""
+  "note"; ""
+ }
+ "1A-06"; {
+  "num"; "Раздевалка"
+  "name"; ""
+  "note"; ""
+ }
+ "2B-06"; {
+  "num"; "1202"
+  "name"; ""
+  "note"; ""
+ }
+ "2B-05"; {
+  "num"; "1204"
+  "name"; ""
+  "note"; ""
+ }
+ "2B-04"; {
+  "num"; "1206"
+  "name"; ""
+  "note"; ""
+ }
+ "2B-03"; {
+  "num"; "1208"
+  "name"; ""
+  "note"; ""
+ }
+ "2B-02"; {
+  "num"; "1210"
+  "name"; "Отборочная комиссия. Зам"
+  "note"; ""
+ }
+ "2B-01"; {
+  "num"; "1210а"
+  "name"; ""
+  "note"; ""
+ }
+ "2B-13"; {
+  "num"; "1203"
+  "name"; "Охрана труда"
+  "note"; ""
+ }
+ "2B-14"; {
+  "num"; "1201"
+  "name"; "ОГСЭ"
+  "note"; ""
+ }
+ "2B-12"; {
+  "num"; "1205"
+  "name"; ""
+  "note"; ""
+ }
+ "2B-11"; {
+  "num"; "1207"
+  "name"; "Заведующий"
+  "note"; ""
+ }
+ "2B-10"; {
+  "num"; "1209"
+  "name"; "Заместитель директора"
+  "note"; ""
+ }
+ "2B-07"; {
+  "num"; "1211"
+  "name"; ""
+  "note"; ""
+ }
+ "2A-11"; {
+  "num"; "1214"
+  "name"; ""
+  "note"; ""
+ }
+ "2A-10"; {
+  "num"; "1216"
+  "name"; ""
+  "note"; ""
+ }
+ "2A-09"; {
+  "num"; "1218"
+  "name"; ""
+  "note"; ""
+ }
+ "2A-08"; {
+  "num"; "1214"
+  "name"; "Документовед учебного отдела"
+  "note"; ""
+ }
+ "2A-07"; {
+  "num"; "1216"
+  "name"; ""
+  "note"; ""
+ }
+ "2A-06"; {
+  "num"; "1218"
+  "name"; ""
+  "note"; ""
+ }
+ "2A-04"; {
+  "num"; "1220"
+  "name"; ""
+  "note"; ""
+ }
+ "2A-03"; {
+  "num"; "1226"
+  "name"; ""
+  "note"; ""
+ }
+ "2A-15"; {
+  "num"; "1219"
+  "name"; ""
+  "note"; ""
+ }
+ "2A-14"; {
+  "num"; "1221"
+  "name"; "Педиатр-психолог"
+  "note"; ""
+ }
+ "2A-13"; {
+  "num"; "1223"
+  "name"; "Социальный педагог"
+  "note"; ""
+ }
+ "2A-12"; {
+  "num"; "1225"
+  "name"; "Учебная"
+  "note"; ""
+ }
+ "2A-01"; {
+  "num"; "1224"
+  "name"; "Советник по воспитанию"
+  "note"; ""
+ }
+ "2A-02"; {
+  "num"; "1220"
+  "name"; ""
+  "note"; ""
+ }
+ "2A-05"; {
+  "num"; "Туалет Ж"
+  "name"; ""
+  "note"; ""
+ }
+ "2A-18"; {
+  "num"; "1217"
+  "name"; "Директор"
+  "note"; ""
+ }
+ "2A-24"; {
+  "num"; "1213"
+  "name"; "Заведующий отделением"
+  "note"; ""
+ }
+ "2A-22"; {
+  "num"; "1215"
+  "name"; ""
+  "note"; ""
+ }
+ "3A-11"; {
+  "num"; "1319"
+  "name"; ""
+  "note"; ""
+ }
+ "3A-04"; {
+  "num"; "1316"
+  "name"; ""
+  "note"; ""
+ }
+ "3A-12"; {
+  "num"; "1317"
+  "name"; ""
+  "note"; ""
+ }
+ "3A-05"; {
+  "num"; "1314"
+  "name"; ""
+  "note"; ""
+ }
+ "3A-13"; {
+  "num"; "1315"
+  "name"; "Отдел ИВЦ"
+  "note"; ""
+ }
+ "3A-06"; {
+  "num"; "1312"
+  "name"; ""
+  "note"; ""
+ }
+ "3A-14"; {
+  "num"; "1313"
+  "name"; ""
+  "note"; ""
+ }
+ "3A-03"; {
+  "num"; "Туалет"
+  "name"; ""
+  "note"; ""
+ }
+ "3A-02"; {
+  "num"; "1318"
+  "name"; ""
+  "note"; ""
+ }
+ "3A-01"; {
+  "num"; "1320"
+  "name"; ""
+  "note"; ""
+ }
+ "3A-07"; {
+  "num"; "1323"
+  "name"; "Физика"
+  "note"; ""
+ }
+ "4A-03"; {
+  "num"; "Туалет М"
+  "name"; ""
+  "note"; ""
+ }
+ "4A-10"; {
+  "num"; "1419"
+  "name"; ""
+  "note"; ""
+ }
+ "4A-02"; {
+  "num"; "1420"
+  "name"; ""
+  "note"; ""
+ }
+ "4A-01"; {
+  "num"; "1422"
+  "name"; ""
+  "note"; ""
+ }
+ "4A-08"; {
+  "num"; "1421"
+  "name"; "Химия"
+  "note"; ""
+ }
+ "4A-12"; {
+  "num"; "1417"
+  "name"; ""
+  "note"; ""
+ }
+ "4A-04"; {
+  "num"; "1418"
+  "name"; ""
+  "note"; ""
+ }
+ "4A-13"; {
+  "num"; "1415"
+  "name"; ""
+  "note"; ""
+ }
+ "4A-05"; {
+  "num"; "1416"
+  "name"; ""
+  "note"; ""
+ }
+ "4B-07"; {
+  "num"; "1402"
+  "name"; "Русская литература"
+  "note"; ""
+ }
+ "4B-06"; {
+  "num"; "1404"
+  "name"; ""
+  "note"; ""
+ }
+ "4B-05"; {
+  "num"; "1406"
+  "name"; ""
+  "note"; ""
+ }
+ "4B-04"; {
+  "num"; "1408"
+  "name"; ""
+  "note"; ""
+ }
+ "4B-03"; {
+  "num"; "1410"
+  "name"; ""
+  "note"; ""
+ }
+ "4A-14"; {
+  "num"; "1414"
+  "name"; ""
+  "note"; ""
+ }
+ "4A-15"; {
+  "num"; "1413"
+  "name"; ""
+  "note"; ""
+ }
+ "4B-08"; {
+  "num"; "1411"
+  "name"; ""
+  "note"; ""
+ }
+ "4B-15"; {
+  "num"; "1401"
+  "name"; ""
+  "note"; ""
+ }
+ "4A-06"; {
+  "num"; "1414"
+  "name"; ""
+  "note"; ""
+ }
+ "4B-01"; {
+  "num"; "1412"
+  "name"; ""
+  "note"; ""
+ }
+ "4B-14"; {
+  "num"; "1403"
+  "name"; ""
+  "note"; ""
+ }
+ "4B-13"; {
+  "num"; "1405"
+  "name"; ""
+  "note"; ""
+ }
+ "4B-11"; {
+  "num"; "1407"
+  "name"; ""
+  "note"; ""
+ }
+ "4B-10"; {
+  "num"; "1409"
+  "name"; ""
+  "note"; ""
+ }
+}
+
+/* ───────────── запуск ───────────── */
+function boot(){
+  renderFloors();
+  var L=layoutFloor(st.floor);layoutCache=L;
+  renderAll();
+  fitAll(true);
+  var m=(location.hash||'').match(/^#r-(\d[AB]-\d\d)$/);
+  if(m&&RB[m[1]])select(m[1],{fromMap:true});
+}
+boot();
+window.addEventListener('hashchange',function(){var m=(location.hash||'').match(/^#r-(\d[AB]-\d\d)$/);if(m&&RB[m[1]])select(m[1],{fromMap:true})});
+})();
+</script>
+
+</body></html>
